@@ -44,9 +44,11 @@ def read_labelled_tables(root, ns):
         if not any(len(row) >= 3 and Q_RE.match(row[0]) for row in rows):
             continue
         current = None
-        for row in rows:
+        for row_number, row in enumerate(rows, 1):
+            if not any(row):
+                continue
             if len(row) < 3:
-                raise ImportProblem('В таблице вопросов нужны три столбца: вопрос, ответ, консультация.')
+                raise ImportProblem(f'Таблица вопросов, строка {row_number}: нужны три столбца (вопрос, ответ, консультация).')
             match = Q_RE.match(row[0])
             if match:
                 code = match[1]
@@ -57,8 +59,10 @@ def read_labelled_tables(root, ns):
             if current is None:
                 continue
             label = re.sub(r'^[АБВГA-D]\)\s*', '', row[1]).strip()
-            if not label or label in current['answers']:
-                raise ImportProblem(f'Пустой или повторный ответ в строке Word: {row[1]}.')
+            if not label:
+                raise ImportProblem(f'Таблица вопросов, строка {row_number}, В{code}: не указан ответ.')
+            if any(existing.casefold() == label.casefold() for existing in current['answers']):
+                raise ImportProblem(f'Таблица вопросов, строка {row_number}, В{code}: повторяется вариант ответа.')
             current['answers'][label] = '' if row[2].strip() in ('-', '—', '–') else row[2]
     if not questions or not conclusions:
         raise ImportProblem('Нужны таблица вопросов и таблица результатов.')

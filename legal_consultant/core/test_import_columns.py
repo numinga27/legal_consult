@@ -5,15 +5,18 @@ from copy import deepcopy
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
-from .questionnaire_import import prepare_import, validate_package, save_package
+from .questionnaire_import import ImportProblem, prepare_import, validate_package, save_package
 from .consultation_text import consultation_text
 from .route_review import route_review
 from .models import LegalDirection, HelpOrder, Consultation
 
 
-def table_word():
+def table_word(separator=None):
+    if separator is None:
+        separator = ['', '', '']
     tables = [
         [['В1: Первый вопрос?', 'А) Да', 'ONLY YES 1'], ['', 'Б) Нет', 'ONLY NO 1'],
+         separator,
          ['В2: Второй вопрос?', 'А) Да', 'ONLY YES 2'], ['', 'Б) Нет', 'ONLY NO 2']],
         [['Заголовок', 'Бесплатный результат', 'Пошаговый план действий (отдельная услуга)'],
          ['Вывод 3:\nОбщий итог', 'FREE ONLY', 'PLAN ONLY']]]
@@ -48,6 +51,10 @@ def package():
 
 
 class ColumnImportTests(SimpleTestCase):
+    def test_word_rejects_missing_answer_when_row_contains_consultation(self):
+        with self.assertRaisesRegex(ImportProblem, 'строка 3, В1: не указан ответ'):
+            prepare_import(GRAPH.encode(), table_word(['', '', 'Есть текст консультации']), 'Проверка')
+
     def test_answer_consultation_excludes_result_even_when_populated(self):
         p = package()
         p['conclusions']['3']['full_text'] = 'UNRELATED RESULT TEXT'
