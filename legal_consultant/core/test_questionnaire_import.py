@@ -334,7 +334,19 @@ class ImportedQuestionnaireTests(TestCase):
             'graph': SimpleUploadedFile('graph.drawio', GRAPH.encode()),
             'word': SimpleUploadedFile('text.docx', word_bytes(WORD))})
         self.assertContains(response, 'Проверьте переходы и тексты')
+        self.assertContains(response, '<summary>Логи</summary>', html=True)
+        self.assertTrue(all(not stage['failed'] for stage in response.context['import_log']))
         self.assertFalse(response.context['errors'])
+        previous_revision = response.context['draft_revision']
+        response = self.client.post(url, {'action': 'analyze', 'name': 'Неполный комплект',
+            'graph': SimpleUploadedFile('graph.drawio', GRAPH.encode()),
+            'word': SimpleUploadedFile('broken.docx', b'not a docx')})
+        log = response.context['import_log']
+        self.assertEqual(log[-1]['title'], 'Чтение текста Word')
+        self.assertTrue(log[-1]['failed'])
+        self.assertContains(response, 'Нужен незашифрованный документ .docx.')
+        self.assertEqual(response.context['draft_revision'], previous_revision)
+        self.assertEqual(self.client.get(url).context['import_log'], log)
         response = self.post_import({'action': 'save', 'direction': self.direction.id})
         self.assertContains(response, 'Подтвердите проверку')
         response = self.post_import({'action': 'save', 'direction': self.direction.id, 'reviewed': 'yes'})

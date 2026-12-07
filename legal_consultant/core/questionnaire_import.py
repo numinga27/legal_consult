@@ -73,6 +73,8 @@ def read_graph(data):
         if not cells or len(cells) > 3000:
             raise ImportProblem('В схеме нет блоков или больше 3000 элементов.')
         return cells
+    except ImportProblem:
+        raise
     except (KeyError, ValueError, UnicodeError, zlib.error) as exc:
         raise ImportProblem('Не удалось прочитать Draw.io. Нужен .drawio, .xml или .drawio.html.') from exc
 
@@ -137,9 +139,15 @@ def read_word(data):
     return questions, conclusions, paragraphs
 
 
-def prepare_import(graph_bytes, word_bytes, name):
+def prepare_import(graph_bytes, word_bytes, name, *, step=None):
+    if step:
+        step('Чтение схемы Draw.io')
     cells = read_graph(graph_bytes)
+    if step:
+        step('Чтение текста Word')
     texts, conclusions, paragraphs = read_word(word_bytes)
+    if step:
+        step('Сопоставление вопросов, ответов и переходов')
     # Some drawings contain both an explanatory sketch and a detailed numbered tree.
     vertices = {c.get('id'): c for c in cells if c.get('vertex') == '1'}
     compact = {key: c for key, c in vertices.items() if re.fullmatch(r'В\d+(?:\.\d+)*', plain(c.get('value', '')), re.I)}
@@ -219,6 +227,10 @@ def prepare_import(graph_bytes, word_bytes, name):
         package['start'] = starts[0]
     else:
         notes.append('Выберите первый вопрос: у схемы несколько начал или есть непривязанные стрелки.')
+        first_blocks = [key for key in starts if package['nodes'][key]['code'] == '1']
+        if len(first_blocks) > 1:
+            notes.append(f'Найдено несколько блоков В1 без входящих стрелок ({len(first_blocks)}). '
+                         'Если в файле несколько вариантов опросника, оставьте одну схему.')
     from .questionnaire_import_profiles import refine_court_order
     refine_court_order(package, cells, paragraphs)
     package['notes'].append('Цены сохранены как числа из Word; назначение услуг и платёжная выдача требуют настройки. Тексты перенесены без юридической редактуры.')
