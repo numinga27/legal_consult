@@ -2,6 +2,25 @@
 {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 {% if saved %}<p class="success">{% if saved.is_active %}Опросник доступен посетителям.{% else %}Черновик сохранён. Доступен только администраторам.{% endif %} <a href="{% url 'core:guided_questionnaire' saved.id %}">Пройти опросник →</a> · <a href="{% url 'core:questionnaire_documents' saved.id %}">Добавить DOCX + PDF →</a></p>{% endif %}
 {% if errors %}<div class="errors" role="alert"><strong>Нужно исправить перед сохранением</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+{% with last_step=import_log|last %}
+<details class="panel" {% if last_step.failed %}open{% endif %}>
+  <summary>Логи</summary>
+  <p class="muted">Этапы последней операции в этой сессии.</p>
+  {% if import_log %}
+  <ol>
+    {% for entry in import_log %}
+      <li>
+        <strong>{{ entry.title }}</strong>: {% if entry.failed %}ошибка{% else %}готово{% endif %}.
+        {% if entry.detail %}{{ entry.detail }}{% endif %}
+        {% if entry.errors %}<ul>{% for issue in entry.errors %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+    <p>Логи появятся после отправки формы.</p>
+  {% endif %}
+</details>
+{% endwith %}
 <section class="panel"><h2>1. Загрузите исходники</h2><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="analyze"><label for="import-name">Название опросника</label><input id="import-name" type="text" name="name" required maxlength="200" placeholder="Например, возврат товара" value=""><div class="row"><div><label for="graph">Схема Draw.io</label><input id="graph" type="file" name="graph" accept=".drawio,.xml,.html" required></div><div><label for="google-doc">Ссылка Google Docs</label><input id="google-doc" type="url" name="google_doc" placeholder="https://docs.google.com/document/d/…/edit"><p class="muted">Нужен доступ на чтение по ссылке. Для закрытого документа: Файл → Скачать → Microsoft Word (.docx).</p><label for="word">Файл .docx (вместо ссылки)</label><input id="word" type="file" name="word" accept=".docx"></div></div><p class="muted">До 5 МБ на файл. Google Docs: В1: вопрос, А) Да, Б) Нет, Вывод 1: результат. Ответы на стрелках должны быть подписаны; поддержаны зелёные «Да» и красные «Нет».</p><label for="scenarios">Сценарии выводов (необязательно, DOCX)</label><input id="scenarios" type="file" name="scenarios" accept=".docx"><p class="muted">Проверим каждый сценарий по схеме. Противоречия нужно исправить перед сохранением.</p><button class="primary">Разобрать документы →</button></form>
 <details><summary>Восстановить из ранее сохранённого пакета</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}<label for="package-file">JSON-пакет опросника</label><input id="package-file" type="file" name="package" accept=".json" required><button class="secondary" name="action" value="load_json">Загрузить пакет</button></form></details></section>
 {% if sources %}<section class="panel"><h2>Исходные документы</h2><ul>{% for source in sources %}<li><a href="{% url 'core:download_source' source.id %}">{{ source.name }}</a></li>{% endfor %}</ul></section>{% endif %}
